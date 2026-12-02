@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منصة الرياضيات - الصف الخامس الابتدائي</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f3f6fb;color:#1d2b3a;line-height:1.7}
+header{background:#2a5bd7;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header h1{font-size:19px;margin:0}
+nav button{background:#ffffff22;color:#fff;border:0;padding:8px 12px;border-radius:8px;margin:2px;cursor:pointer;font-family:inherit;font-size:14px}
+nav button.on{background:#fff;color:#2a5bd7}
+main{max-width:860px;margin:18px auto;padding:0 14px}
+.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 2px 8px #0001}
+input,button.act,select{font-family:inherit;font-size:15px;padding:10px;border-radius:8px;border:1px solid #c5cfdf;width:100%;margin:5px 0}
+button.act{background:#2a5bd7;color:#fff;border:0;cursor:pointer;width:auto;padding:10px 18px}
+button.alt{background:#e8eefc;color:#2a5bd7}
+.msg{color:#c0392b;font-size:14px}.ok{color:#1e8449}
+.chat{height:300px;overflow:auto;background:#f8faff;border-radius:10px;padding:10px;border:1px solid #dde5f3}
+.b{padding:8px 12px;border-radius:12px;margin:6px 0;max-width:85%;white-space:pre-wrap}
+.me{background:#2a5bd7;color:#fff;margin-right:auto;margin-left:0}
+.bot{background:#e8eefc;margin-left:auto;margin-right:0}
+.row{display:flex;gap:8px}.row input{flex:1}
+.opt{display:block;width:100%;text-align:right;background:#f3f6fb;border:1px solid #c5cfdf;border-radius:8px;padding:10px;margin:5px 0;cursor:pointer;font-family:inherit;font-size:15px}
+.opt.right{background:#d4efdf}.opt.wrong{background:#f9d6d5}
+.tag{display:inline-block;background:#e8eefc;color:#2a5bd7;border-radius:20px;padding:2px 12px;font-size:13px}
+code{background:#eef2fa;padding:2px 8px;border-radius:6px;direction:ltr;display:inline-block;word-break:break-all}
+</style>
+</head>
+<body>
+<header><h1>📐 منصة الرياضيات - الصف الخامس الابتدائي</h1><nav id="nav"></nav></header>
+<div style="max-width:860px;margin:14px auto 0;padding:0 14px"><div class="card" style="background:#fff8e1;border:1px solid #f0c36d"><b>⚠️ نسخة تجريبية للتعلّم فقط.</b><br>الحسابات هنا للتجربة: استخدمي بيانات وهمية (اسم وإيميل تجريبي مثل test@example.com وكلمة سر تجريبية). لا تكتبي كلمة سر حقيقية ولا أي بيانات شخصية للتلاميذ. البيانات بتتحفظ في متصفحك بس.</div></div>
+<main id="app"></main>
+<script>
+/* ===== إعدادات المنصة: غيّري الاسم هنا فقط ===== */
+const OWNER_NAME = "جنى حسام";
+const OWNER_BIO = "مدرّسة رياضيات للصف الخامس الابتدائي. شرح مبسّط للدروس وتمارين بعد كل درس.";
+const OWNER_CONTACT = "للتواصل والحجز: (سيتم إضافة وسيلة التواصل قريباً)";
+/* ================================================ */
+
+const $ = s => document.querySelector(s);
+const mem = {};
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); if(v !== null) return JSON.parse(v) ?? d }catch(e){} return k in mem ? mem[k] : d },
+  set(k, v){ mem[k] = v; try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} }
+};
+let session = store.get("session", null);
+let page = "home";
+
+async function hash(t){
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("math5|" + t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+const users = () => store.get("users", {});
+const code = () => Math.random().toString(36).slice(2, 8).toUpperCase();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inviteFromUrl = () => new URLSearchParams(location.search).get("invite") || "";
+
+function renderNav(){
+  const items = session
+    ? [["home","الرئيسية"],["lessons","الدروس"],["quiz","اختبار"],["assistant","المساعد الذكي"],["invite","دعوة أصحابك"],["owner","عن المدرّسة"],["out","خروج"]]
+    : [["login","تسجيل الدخول"],["register","حساب جديد"],["owner","عن المدرّسة"]];
+  $("#nav").innerHTML = items.map(([k, t]) => `<button class="${page===k?"on":""}" onclick="go('${k}')">${t}</button>`).join("");
+}
+function go(p){
+  if(p === "out"){ session = null; store.set("session", null); p = "login"; }
+  if(!session && !["login","register","owner"].includes(p)) p = "login";
+  page = p; render();
+}
+function render(){
+  renderNav();
+  const v = {home, lessons, quiz, assistant, invite, owner, login, register}[page];
+  $("#app").innerHTML = ""; v();
+}
+
+/* ---- صفحات ---- */
+function login(){
+  $("#app").innerHTML = `<div class="card"><h2>تسجيل الدخول</h2>
+  <input id="e" type="email" placeholder="البريد الإلكتروني">
+  <input id="p" type="password" placeholder="كلمة السر">
+  <div class="msg" id="m"></div>
+  <button class="act" onclick="doLogin()">دخول</button></div>`;
+}
+async function doLogin(){
+  const e = $("#e").value.trim().toLowerCase(), u = users()[e];
+  if(!u || u.pw !== await hash($("#p").value)){ $("#m").textContent = "البريد أو كلمة السر غلط."; return; }
+  session = {email: e}; store.set("session", session); go("home");
+}
+function register(){
+  const inv = inviteFromUrl();
+  $("#app").innerHTML = `<div class="card"><h2>إنشاء حساب تجريبي</h2><p class="msg">تجربة فقط: استخدمي بيانات وهمية، مش كلمة سر حقيقية.</p>
+  <input id="n" placeholder="اسم تجريبي (مش اسم حقيقي)">
+  <input id="e" type="email" placeholder="البريد الإلكتروني">
+  <input id="p" type="password" placeholder="كلمة سر تجريبية (6 حروف أو أكتر)">
+  <input id="i" placeholder="كود الدعوة (اختياري)" value="${esc(inv)}">
+  <div class="msg" id="m"></div>
+  <button class="act" onclick="doReg()">إنشاء الحساب</button></div>`;
+}
+async function doReg(){
+  const n = $("#n").value.trim(), e = $("#e").value.trim().toLowerCase(), p = $("#p").value, i = $("#i").value.trim().toUpperCase();
+  const all = users(), m = $("#m");
+  if(!n || !/^\S+@\S+\.\S+$/.test(e)){ m.textContent = "اكتبي الاسم وبريد صحيح."; return; }
+  if(p.length < 6){ m.textContent = "كلمة السر لازم 6 حروف على الأقل."; return; }
+  if(all[e]){ m.textContent = "البريد ده مسجل قبل كده."; return; }
+  let by = "";
+  if(i){
+    const inviter = Object.keys(all).find(k => all[k].code === i);
+    if(!inviter){ m.textContent = "كود الدعوة غير صحيح."; return; }
+    all[inviter].invited = (all[inviter].invited || 0) + 1; by = all[inviter].name;
+  }
+  all[e] = {name: n, pw: await hash(p), code: code(), invited: 0, invitedBy: by, best: 0};
+  store.set("users", all); session = {email: e}; store.set("session", session); go("home");
+}
+const me = () => users()[session.email];
+
+function home(){
+  const u = me();
+  $("#app").innerHTML = `<div class="card"><h2>أهلاً ${esc(u.name)} 👋</h2>
+  <p>المنصة دي بتساعدك تذاكري الرياضيات للصف الخامس مع <b>${esc(OWNER_NAME)}</b>.</p>
+  <p>أفضل نتيجة ليكي في الاختبار: <span class="tag">${u.best} / ${QUIZ.length}</span></p>
+  ${u.invitedBy ? `<p>انضميتي بدعوة من: ${esc(u.invitedBy)}</p>` : ""}
+  <button class="act" onclick="go('lessons')">ابدأي الدروس</button>
+  <button class="act alt" onclick="go('assistant')">اسألي المساعد</button></div>`;
+}
+
+const LESSONS = [
+ {t:"الكسور العادية", b:"الكسر بيمثل جزء من الكل. مثال: ٣/٤ يعني ٣ أجزاء من ٤ أجزاء متساوية.\n• لجمع كسرين مقامهما واحد: اجمعي البسط وسيبي المقام. ١/٥ + ٢/٥ = ٣/٥\n• لو المقامات مختلفة: وحّدي المقام الأول. ١/٢ + ١/٤ = ٢/٤ + ١/٤ = ٣/٤"},
+ {t:"الكسور العشرية", b:"الكسر العشري مقامه ١٠ أو ١٠٠ أو ١٠٠٠.\n• ٠٫٥ = ٥/١٠ = ١/٢\n• لجمع عشريين: رتّبي الفاصلة تحت الفاصلة ثم اجمعي. ١٫٢ + ٢٫٣٥ = ٣٫٥٥"},
+ {t:"المساحة والمحيط", b:"• محيط المستطيل = (الطول + العرض) × ٢\n• مساحة المستطيل = الطول × العرض\n• مساحة المربع = الضلع × الضلع\nمثال: مستطيل ٦ × ٤ مساحته ٢٤ سم² ومحيطه ٢٠ سم."},
+ {t:"الضرب والقسمة", b:"• الضرب تكرار للجمع: ٦ × ٤ = ٦+٦+٦+٦\n• القسمة عكس الضرب: لو ٦ × ٤ = ٢٤ يبقى ٢٤ ÷ ٤ = ٦\n• اضربي في ١٠ بإضافة صفر، وفي ١٠٠ بإضافة صفرين."},
+ {t:"الأعداد الأولية والعوامل", b:"• العدد الأولي يقبل القسمة على ١ ونفسه فقط: ٢، ٣، ٥، ٧، ١١…\n• عوامل العدد هي الأعداد اللي بتقسمه بدون باقي. عوامل ١٢: ١، ٢، ٣، ٤، ٦، ١٢."}
+];
+function lessons(){
+  $("#app").innerHTML = LESSONS.map(l => `<div class="card"><h3>${l.t}</h3><div style="white-space:pre-wrap">${esc(l.b)}</div></div>`).join("");
+}
+
+const QUIZ = [
+ {q:"٣/٤ + ١/٤ = ؟", o:["١/٢","١","٤/٨"], a:1},
+ {q:"٠٫٥ بالكسر العادي يساوي:", o:["١/٢","١/٥","٥/١٠٠"], a:0},
+ {q:"مساحة مستطيل طوله ٧ وعرضه ٥:", o:["٢٤","٣٥","١٢"], a:1},
+ {q:"محيط مربع ضلعه ٣ سم:", o:["٩ سم","٦ سم","١٢ سم"], a:2},
+ {q:"أي عدد من دول أولي؟", o:["٩","١٥","١١"], a:2},
+ {q:"٢٤ ÷ ٦ = ؟", o:["٤","٣","٦"], a:0}
+];
+let qi = 0, score = 0;
+function quiz(){ qi = 0; score = 0; showQ(); }
+function showQ(){
+  if(qi >= QUIZ.length){
+    const all = users(), u = all[session.email];
+    if(score > u.best){ u.best = score; store.set("users", all); }
+    $("#app").innerHTML = `<div class="card"><h2>خلصتي! 🎉</h2><p>نتيجتك: <b>${score} / ${QUIZ.length}</b></p><button class="act" onclick="quiz()">حاولي تاني</button></div>`;
+    return;
+  }
+  const q = QUIZ[qi];
+  $("#app").innerHTML = `<div class="card"><span class="tag">سؤال ${qi+1} من ${QUIZ.length}</span><h3>${q.q}</h3>` +
+    q.o.map((x, i) => `<button class="opt" onclick="pick(${i}, this)">${x}</button>`).join("") + `<div id="fb"></div></div>`;
+}
+function pick(i, el){
+  const q = QUIZ[qi], btns = document.querySelectorAll(".opt");
+  btns.forEach((b, k) => { b.disabled = true; if(k === q.a) b.classList.add("right"); });
+  if(i === q.a){ score++; $("#fb").innerHTML = '<p class="ok">إجابة صح ✅</p>'; } else { el.classList.add("wrong"); $("#fb").innerHTML = '<p class="msg">إجابة غلط، الصح متعلّم بالأخضر.</p>'; }
+  $("#fb").innerHTML += '<button class="act" onclick="qi++;showQ()">التالي</button>';
+}
+
+/* ---- المساعد الذكي (قواعد بسيطة، بدون إنترنت) ---- */
+const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const toEn = s => s.replace(/[٠-٩]/g, d => AR_DIGITS.indexOf(d)).replace(/٫/g, ".").replace(/[×x✕]/g, "*").replace(/[÷]/g, "/");
+const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+function assistant(){
+  $("#app").innerHTML = `<div class="card"><h2>🤖 المساعد الذكي</h2>
+  <p style="font-size:14px">اسألي عن: كسور، عشري، مساحة، محيط، ضرب، قسمة، أولي. أو اكتبي مسألة حسابية زي <code>12*5+3</code> أو <code>3/4 + 1/2</code>.</p>
+  <div class="chat" id="chat"></div>
+  <div class="row"><input id="q" placeholder="اكتبي سؤالك هنا" onkeydown="if(event.key==='Enter')ask()"><button class="act" onclick="ask()">إرسال</button></div></div>`;
+  say("bot", "أهلاً! أنا مساعد المنصة. اسأليني عن أي درس أو اكتبي مسألة حسابية.");
+}
+function say(w, t){ const c = $("#chat"); c.innerHTML += `<div class="b ${w==="me"?"me":"bot"}">${esc(t)}</div>`; c.scrollTop = c.scrollHeight; }
+function ask(){
+  const el = $("#q"), t = el.value.trim(); if(!t) return; el.value = ""; say("me", t); say("bot", answer(t));
+}
+function fracCalc(s){
+  const m = s.match(/^(\d+)\/(\d+)\s*([+\-])\s*(\d+)\/(\d+)$/);
+  if(!m) return null;
+  let [a, b, op, c, d] = [+m[1], +m[2], m[3], +m[4], +m[5]];
+  if(!b || !d) return "المقام لا يمكن أن يكون صفر.";
+  let n = op === "+" ? a*d + c*b : a*d - c*b, den = b*d, g = gcd(n, den) || 1;
+  return `${a}/${b} ${op} ${c}/${d} = ${n/g}/${den/g}` + (g > 1 ? " (بعد الاختصار)" : "");
+}
+function answer(t){
+  const s = toEn(t).trim();
+  if(/^[\d\s+\-*\/().]+$/.test(s) && /\d/.test(s)){
+    const f = fracCalc(s); if(f) return f;
+    try{ const r = Function('"use strict";return (' + s + ')')(); if(isFinite(r)) return `الناتج = ${Math.round(r*1e6)/1e6}`; }catch(e){}
+    return "مش فاهمة المسألة، جرّبي تكتبيها بشكل تاني.";
+  }
+  const k = [
+   [/كسر عشر|عشري/, 1], [/كسر|كسور/, 0], [/مساح|محيط/, 2], [/ضرب|قسم/, 3], [/أول|اولي|عوامل|عامل/, 4]
+  ].find(([r]) => r.test(t));
+  if(k){ const l = LESSONS[k[1]]; return l.t + "\n" + l.b; }
+  if(/مرحب|اهلا|أهلا|سلام/.test(t)) return "أهلاً بيكي! عايزة تذاكري أنهي درس؟";
+  if(/شكر/.test(t)) return "العفو! بالتوفيق 🌟";
+  return "لسه مش فاهمة سؤالك. جرّبي كلمة زي: كسور، مساحة، ضرب، أولي، أو اكتبي مسألة حسابية.";
+}
+
+function invite(){
+  const u = me(), base = location.href.split("?")[0].split("#")[0], link = `${base}?invite=${u.code}`;
+  $("#app").innerHTML = `<div class="card"><h2>دعوة أصحابك</h2>
+  <p>كودك: <span class="tag">${u.code}</span></p>
+  <p>لينك الدعوة:</p><p><code id="lk">${esc(link)}</code></p>
+  <button class="act" onclick="copyLink()">نسخ اللينك</button>
+  <a class="act" style="display:inline-block;text-decoration:none;margin-right:6px;background:#25d366;border-radius:8px;padding:10px 18px;color:#fff" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('انضمي لمنصة الرياضيات: ' + link)}">مشاركة واتساب</a>
+  <p id="cp" class="ok"></p>
+  <p>عدد اللي انضموا بدعوتك: <b>${u.invited || 0}</b></p></div>`;
+}
+function copyLink(){
+  const t = $("#lk").textContent;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => $("#cp").textContent = "تم النسخ ✅").catch(() => $("#cp").textContent = "انسخي اللينك يدوياً من فوق.");
+}
+function owner(){
+  $("#app").innerHTML = `<div class="card"><h2>👩‍🏫 ${esc(OWNER_NAME)}</h2><p>${esc(OWNER_BIO)}</p><p>${esc(OWNER_CONTACT)}</p></div>`;
+}
+
+if(inviteFromUrl() && !session) page = "register"; else if(!session) page = "login"; else page = "home";
+render();
+</script>
+</body>
+</html>
